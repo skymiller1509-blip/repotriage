@@ -95,7 +95,7 @@ class RateLimited(Exception):
 def _chat(client, models: list[str], used: dict, **kw):
     """Call Groq with the first model that is not rate-limited. Short RPM waits are retried once."""
     import time as _t
-    from openai import RateLimitError
+    from openai import BadRequestError, RateLimitError
     last = None
     for m in models:
         for attempt in range(2):
@@ -103,6 +103,12 @@ def _chat(client, models: list[str], used: dict, **kw):
                 resp = client.chat.completions.create(model=m, **kw)
                 used["model"] = m
                 return resp
+            except BadRequestError as e:
+                # Groq returns 400 (tool_use_failed) when the model emits a malformed tool call: retry once, then next model.
+                last = e
+                if "tool" in str(e).lower() and attempt == 0:
+                    continue
+                break
             except RateLimitError as e:
                 last = e
                 ra = None
@@ -114,7 +120,9 @@ def _chat(client, models: list[str], used: dict, **kw):
                     _t.sleep(ra + 0.5)
                     continue
                 break
-    raise RateLimited(f"Groq rate limit reached on {', '.join(models)}") from last
+    if isinstance(last, RateLimitError):
+        raise RateLimited(f"Groq rate limit reached on {', '.join(models)}") from last
+    raise RuntimeError(f"Groq request failed on {', '.join(models)}: {type(last).__name__}") from last
 
 
 def groq_configured() -> bool:
@@ -166,13 +174,13 @@ def triage(issue: dict, repo: dict) -> dict:
                 error = f"{type(e).__name__}: {str(e)[:200]}"
                 mode = "heuristic"
         if raw is None:
-            h = heuristic_triage(issue, index)
-            with trace.span("search_similar_issues", "TOOL", input=issue["title"],
-                            tool={"name": "search_similar_issues", "parameters": {}}) as s:
-                s.output(h["retrieved"])
-            raw, retrieved, tool_calls = h["raw"], h["retrieved"], h["tool_calls"]
-            if mode == "agent":
-                mode = "heuristic"
+            with trace.span("heuristic_fallback", "CHAIN", input=issue["title"]) as s:
+                h = heuristic_triage(issue, index)
+                s.output(h["raw"])
+            raw = h["raw"]
+            retrieved.update(h["retrieved"])
+            if not tool_calls:
+                tool_calls = h["tool_calls"]
 
         with trace.span("guardrails", "GUARDRAIL", input=raw) as g:
             result, fixes = validate_triage(raw, retrieved, set(corpus), issue.get("number"))
@@ -217,7 +225,7 @@ def _run_agent(issue, issue_text, repo, index, corpus, numbers, retrieved, tool_
     revisions = 0
     for turn in range(MAX_TURNS):
         with trace.span(f"llm_call_{turn + 1}", "LLM", input={"messages": len(msgs)}) as sp:
-            resp = _chat(client, models, usage, messages=msgs, tools=TOOLS, tool_choice="required", temperature=0.2,
+            resp = _chat(client, models, usage, messages=msgs, tools=TOOLS, tool_choice="auto", temperature=0.2,
                          max_tokens=2048, extra_body={"reasoning_effort": "low"})
             sp.attr("llm.model", usage["model"])
             m = resp.choices[0].message
