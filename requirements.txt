@@ -1,0 +1,6 @@
+fastapi==0.115.6
+pydantic>=2.7,<3
+httpx>=0.27,<1
+openai>=1.69,<4
+fi-instrumentation-otel==1.5.2
+traceAI-openai==0.1.16

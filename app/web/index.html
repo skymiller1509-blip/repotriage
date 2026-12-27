@@ -1,0 +1,335 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RepoTriage · AI issue triage with a human in the loop</title>
+<meta name="description" content="RepoTriage finds duplicate GitHub issues, suggests labels and drafts a friendly first reply. A maintainer approves every action.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect rx='8' width='32' height='32' fill='%237c5cff'/><path d='M9 11h14M9 16h9M9 21h5' stroke='white' stroke-width='2.6' stroke-linecap='round'/><circle cx='22.5' cy='21' r='3.2' fill='%2334d399'/></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0b0d12;--bg2:#10131a;--panel:#141823;--panel2:#191e2b;--line:#252b3b;--line2:#30384c;--txt:#e7eaf2;--mut:#8b93a7;--dim:#5f677b;
+--violet:#7c5cff;--violet2:#a28bff;--teal:#2dd4bf;--green:#34d399;--amber:#fbbf24;--red:#f87171;--blue:#60a5fa;--pink:#f472b6;
+--r:14px;--mono:'JetBrains Mono',ui-monospace,monospace}
+*{box-sizing:border-box}html,body{margin:0;height:100%}
+body{background:radial-gradient(1200px 600px at 85% -10%,rgba(124,92,255,.13),transparent 60%),radial-gradient(900px 500px at -10% 110%,rgba(45,212,191,.08),transparent 60%),var(--bg);
+color:var(--txt);font:14px/1.5 Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+button,input,textarea{font:inherit;color:inherit}
+a{color:var(--violet2);text-decoration:none}a:hover{text-decoration:underline}
+.app{display:grid;grid-template-rows:auto 1fr;height:100vh}
+header{display:flex;align-items:center;gap:16px;padding:12px 20px;border-bottom:1px solid var(--line);background:rgba(11,13,18,.75);backdrop-filter:blur(10px);position:relative;z-index:5}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:17px;letter-spacing:-.02em}
+.logo{width:30px;height:30px;border-radius:9px;background:linear-gradient(135deg,var(--violet),#5b3df5);display:grid;place-items:center;box-shadow:0 6px 20px rgba(124,92,255,.35)}
+.brand small{display:block;font-weight:500;font-size:11.5px;color:var(--mut);letter-spacing:0}
+.repo-bar{display:flex;align-items:center;gap:8px;margin-left:18px;flex:1;max-width:560px}
+.seg{display:flex;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:3px}
+.seg button{border:0;background:none;padding:6px 11px;border-radius:7px;cursor:pointer;color:var(--mut);font-weight:500;font-size:13px}
+.seg button.on{background:var(--panel2);color:var(--txt);box-shadow:inset 0 0 0 1px var(--line2)}
+.gh{display:flex;flex:1;gap:6px}
+.gh input{flex:1;min-width:0;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:7px 11px;outline:none}
+.gh input:focus{border-color:var(--violet)}
+.pills{display:flex;gap:8px;margin-left:auto;align-items:center}
+.pill{display:inline-flex;align-items:center;gap:7px;padding:5px 10px;border-radius:999px;border:1px solid var(--line);background:var(--panel);font-size:12px;color:var(--mut);white-space:nowrap}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--dim)}.dot.g{background:var(--green);box-shadow:0 0 0 3px rgba(52,211,153,.15)}.dot.a{background:var(--amber);box-shadow:0 0 0 3px rgba(251,191,36,.15)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;border:1px solid var(--line2);background:var(--panel2);padding:8px 14px;border-radius:10px;cursor:pointer;font-weight:600;font-size:13px;transition:.15s}
+.btn:hover{border-color:#46506a;background:#1e2433}.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn.primary{background:linear-gradient(135deg,var(--violet),#5b3df5);border-color:transparent;box-shadow:0 6px 18px rgba(124,92,255,.3)}
+.btn.primary:hover{filter:brightness(1.08)}
+.btn.ok{background:rgba(52,211,153,.12);border-color:rgba(52,211,153,.4);color:var(--green)}
+.btn.warn{background:rgba(251,191,36,.08);border-color:rgba(251,191,36,.35);color:var(--amber)}
+.btn.bad{background:rgba(248,113,113,.08);border-color:rgba(248,113,113,.35);color:var(--red)}
+.btn.ghost{background:none;border-color:transparent;color:var(--mut)}.btn.ghost:hover{color:var(--txt);background:var(--panel)}
+.btn.sm{padding:5px 10px;font-size:12px;border-radius:8px}
+main{display:grid;grid-template-columns:300px minmax(0,1fr) minmax(0,520px);min-height:0}
+.col{min-height:0;overflow:auto}
+.inbox{border-right:1px solid var(--line);background:rgba(16,19,26,.6)}
+.inbox-h{position:sticky;top:0;background:rgba(16,19,26,.95);backdrop-filter:blur(6px);padding:14px 14px 10px;border-bottom:1px solid var(--line);z-index:2}
+.inbox-h h3{margin:0;font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--mut);display:flex;justify-content:space-between;align-items:center}
+.repo-name{font-family:var(--mono);font-size:12.5px;color:var(--txt);margin-top:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.progress{height:4px;background:var(--line);border-radius:4px;margin-top:10px;overflow:hidden}.progress i{display:block;height:100%;background:linear-gradient(90deg,var(--teal),var(--violet));width:0;transition:width .4s}
+.item{padding:11px 14px;border-bottom:1px solid rgba(37,43,59,.6);cursor:pointer;display:grid;grid-template-columns:auto 1fr;gap:4px 10px;transition:background .12s}
+.item:hover{background:rgba(25,30,43,.7)}.item.on{background:linear-gradient(90deg,rgba(124,92,255,.14),transparent);box-shadow:inset 3px 0 0 var(--violet)}
+.item .st{grid-row:span 2;margin-top:6px}
+.item .t{font-weight:500;font-size:13px;line-height:1.35}
+.item .m{font-size:11.5px;color:var(--dim);font-family:var(--mono)}
+.st{width:9px;height:9px;border-radius:50%;border:2px solid var(--dim)}
+.st.triaged{border-color:var(--violet2);background:rgba(162,139,255,.3)}.st.approved{border-color:var(--green);background:var(--green)}.st.rejected{border-color:var(--red);background:transparent}.st.edited{border-color:var(--amber);background:var(--amber)}
+.issue{padding:26px 30px 40px}
+.crumb{font-family:var(--mono);color:var(--mut);font-size:12.5px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.tag-open{display:inline-flex;align-items:center;gap:6px;background:rgba(52,211,153,.12);color:var(--green);border:1px solid rgba(52,211,153,.35);padding:2px 10px;border-radius:999px;font-family:Inter;font-weight:600;font-size:12px}
+h1{font-size:24px;letter-spacing:-.02em;line-height:1.25;margin:12px 0 6px}
+.meta{color:var(--mut);font-size:13px}
+.body{margin-top:18px;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:18px 20px;color:#d4d8e3;line-height:1.65}
+.body p{margin:0 0 10px}.body p:last-child{margin:0}
+code{font-family:var(--mono);font-size:12.5px;background:rgba(124,92,255,.12);color:#cdbfff;padding:1px 6px;border-radius:5px}
+pre{background:#0d1017;border:1px solid var(--line);border-radius:10px;padding:12px 14px;overflow:auto;margin:10px 0}pre code{background:none;padding:0;color:#d6dbe6}
+.actions{display:flex;gap:10px;margin-top:18px;flex-wrap:wrap;align-items:center}
+.hint{color:var(--dim);font-size:12.5px}
+.compose{margin-top:18px;background:var(--panel);border:1px dashed var(--line2);border-radius:var(--r);padding:16px;display:none}
+.compose.open{display:block}
+.compose input,.compose textarea,.reply textarea{width:100%;background:#0e1118;border:1px solid var(--line);border-radius:10px;padding:10px 12px;outline:none;resize:vertical}
+.compose input:focus,.compose textarea:focus,.reply textarea:focus{border-color:var(--violet)}
+.compose textarea{min-height:110px;margin-top:8px}
+.how{margin-top:26px;display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.how div{background:linear-gradient(180deg,var(--panel),rgba(20,24,35,.4));border:1px solid var(--line);border-radius:var(--r);padding:14px}
+.how b{display:block;font-size:13px;margin-bottom:4px}.how span{color:var(--mut);font-size:12.5px}
+.how .n{font-family:var(--mono);color:var(--violet2);font-size:11px;margin-bottom:6px;display:block}
+.agent{border-left:1px solid var(--line);background:rgba(16,19,26,.55)}
+.agent-h{position:sticky;top:0;z-index:3;display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid var(--line);background:rgba(16,19,26,.95);backdrop-filter:blur(6px)}
+.agent-h h2{margin:0;font-size:14px;font-weight:700;display:flex;align-items:center;gap:8px}
+.badge{font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;border:1px solid var(--line2);color:var(--mut)}
+.badge.v{color:var(--violet2);border-color:rgba(162,139,255,.4);background:rgba(124,92,255,.1)}.badge.a{color:var(--amber);border-color:rgba(251,191,36,.4)}
+.tabs{display:flex;gap:4px;margin-left:auto}.tabs button{border:0;background:none;color:var(--mut);padding:6px 10px;border-radius:8px;cursor:pointer;font-weight:600;font-size:12.5px}.tabs button.on{background:var(--panel2);color:var(--txt)}
+.pane{padding:16px 18px 30px;display:none}.pane.on{display:block}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;margin-bottom:12px}
+.card h4{margin:0 0 10px;font-size:11.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--mut);display:flex;align-items:center;gap:8px;justify-content:space-between}
+.summary{font-size:14px;line-height:1.5}
+.dup{border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:8px;background:var(--bg2);display:grid;grid-template-columns:54px 1fr;gap:12px;align-items:center}
+.dup.top{border-color:rgba(124,92,255,.5);background:linear-gradient(135deg,rgba(124,92,255,.1),var(--bg2))}
+.ring{width:54px;height:54px;border-radius:50%;display:grid;place-items:center;font-family:var(--mono);font-weight:600;font-size:13px;position:relative}
+.ring span{position:relative;z-index:1}
+.dup .t{font-weight:600;font-size:13px}.dup .t a{color:var(--txt)}.dup .t .num{color:var(--violet2);font-family:var(--mono);margin-right:6px}
+.dup .why{color:var(--mut);font-size:12.5px;margin-top:3px}
+.conf{font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;padding:1px 7px;border-radius:999px;margin-left:6px;vertical-align:1px}
+.conf.high{background:rgba(52,211,153,.14);color:var(--green)}.conf.medium{background:rgba(251,191,36,.12);color:var(--amber)}.conf.low{background:rgba(139,147,167,.15);color:var(--mut)}
+.empty{color:var(--mut);font-size:13px;padding:6px 0}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;font-weight:600;font-size:12.5px;border:1px solid}
+.chip.bug{color:#fca5a5;border-color:rgba(248,113,113,.4);background:rgba(248,113,113,.1)}
+.chip.feature{color:#93c5fd;border-color:rgba(96,165,250,.4);background:rgba(96,165,250,.1)}
+.chip.question{color:#f9a8d4;border-color:rgba(244,114,182,.4);background:rgba(244,114,182,.1)}
+.chip.docs{color:#5eead4;border-color:rgba(45,212,191,.4);background:rgba(45,212,191,.1)}
+.chip.ph{color:#fecaca;border-color:rgba(239,68,68,.55);background:rgba(239,68,68,.16)}.chip.pm{color:#fde68a;border-color:rgba(251,191,36,.45);background:rgba(251,191,36,.1)}.chip.pl{color:#cbd5e1;border-color:rgba(148,163,184,.4);background:rgba(148,163,184,.08)}
+.chip.x{color:#c4b5fd;border-color:rgba(167,139,250,.4);background:rgba(167,139,250,.08)}
+.chip.off{opacity:.38;text-decoration:line-through}
+.reasons{margin:10px 0 0;padding:0;list-style:none}.reasons li{font-size:12.5px;color:var(--mut);padding:3px 0}.reasons b{color:var(--txt);font-weight:600}
+.reply .rendered{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:12px 14px;line-height:1.6;color:#d7dbe6}
+.reply textarea{min-height:170px;display:none;font-size:13.5px;line-height:1.55}
+.reply.editing textarea{display:block}.reply.editing .rendered{display:none}
+.gate{position:sticky;bottom:0;background:linear-gradient(180deg,transparent,rgba(16,19,26,.97) 30%);padding:18px 0 4px;margin-top:6px}
+.gate-in{background:var(--panel2);border:1px solid var(--line2);border-radius:var(--r);padding:12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.gate-in .lbl{font-size:12px;color:var(--mut);margin-right:auto;display:flex;align-items:center;gap:7px}
+.decided{border-radius:var(--r);padding:12px 14px;font-size:13px;margin-top:4px}
+.decided.ok{background:rgba(52,211,153,.08);border:1px solid rgba(52,211,153,.35)}.decided.bad{background:rgba(248,113,113,.07);border:1px solid rgba(248,113,113,.35)}
+.fixes{font-size:12px;color:var(--amber);margin-top:8px}
+.welcome{padding:30px 22px;text-align:center;color:var(--mut)}
+.welcome .big{width:64px;height:64px;margin:10px auto 16px;border-radius:18px;background:linear-gradient(135deg,rgba(124,92,255,.25),rgba(45,212,191,.15));display:grid;place-items:center;border:1px solid var(--line2)}
+.welcome h3{color:var(--txt);margin:0 0 6px}
+.loading .stepL{display:flex;gap:10px;align-items:center;padding:9px 0;color:var(--mut);font-size:13px;border-bottom:1px dashed var(--line)}
+.loading .stepL.done{color:var(--txt)}.loading .stepL.done .spin{border-color:var(--green);animation:none;background:var(--green)}
+.spin{width:14px;height:14px;border-radius:50%;border:2px solid var(--line2);border-top-color:var(--violet2);animation:sp .8s linear infinite;flex:none}
+@keyframes sp{to{transform:rotate(360deg)}}
+.shimmer{height:12px;border-radius:6px;background:linear-gradient(90deg,var(--panel),var(--panel2),var(--panel));background-size:200% 100%;animation:sh 1.3s infinite;margin:8px 0}
+@keyframes sh{to{background-position:-200% 0}}
+.wf{font-family:var(--mono);font-size:11.5px}
+.wf .row{display:grid;grid-template-columns:150px 1fr 58px;gap:8px;align-items:center;padding:4px 0}
+.wf .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#cfd4e0}
+.wf .k{font-size:9.5px;padding:0 5px;border-radius:4px;margin-right:5px;font-weight:600}
+.k.AGENT{background:rgba(124,92,255,.2);color:var(--violet2)}.k.LLM{background:rgba(96,165,250,.18);color:var(--blue)}.k.TOOL{background:rgba(45,212,191,.16);color:var(--teal)}.k.GUARDRAIL{background:rgba(251,191,36,.16);color:var(--amber)}.k.EVALUATOR{background:rgba(244,114,182,.16);color:var(--pink)}
+.bar{height:10px;background:var(--bg2);border-radius:5px;position:relative;overflow:hidden}
+.bar i{position:absolute;top:0;bottom:0;border-radius:5px;min-width:3px}
+.bar i.AGENT{background:linear-gradient(90deg,rgba(124,92,255,.5),rgba(124,92,255,.25))}.bar i.LLM{background:var(--blue)}.bar i.TOOL{background:var(--teal)}.bar i.GUARDRAIL{background:var(--amber)}.bar i.EVALUATOR{background:var(--pink)}
+.wf .ms{text-align:right;color:var(--mut)}
+.wf .row{cursor:pointer}.wf .detail{display:none;grid-column:1/-1;background:#0d1017;border:1px solid var(--line);border-radius:8px;padding:8px 10px;color:var(--mut);white-space:pre-wrap;word-break:break-word;margin:2px 0 6px}
+.wf .row.open + .detail{display:block}
+.ev{display:grid;grid-template-columns:20px 1fr;gap:8px;padding:7px 0;border-bottom:1px dashed var(--line);font-size:12.5px}
+.ev:last-child{border:0}.ev b{font-family:var(--mono);font-weight:500;font-size:12px}.ev span{color:var(--mut);display:block}
+.ok-i{color:var(--green)}.no-i{color:var(--red)}
+.fagi{border:1px solid rgba(251,191,36,.35);background:linear-gradient(135deg,rgba(251,191,36,.07),transparent);border-radius:var(--r);padding:14px 16px;margin-bottom:12px;font-size:12.5px;color:#d8d2bf}
+.fagi.on{border-color:rgba(52,211,153,.35);background:linear-gradient(135deg,rgba(52,211,153,.07),transparent);color:#cfe9dd}
+.fagi b{color:var(--txt)}.fagi code{background:rgba(255,255,255,.06);color:#f5e7b8}
+.kv{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.kv div{background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:9px 10px}
+.kv b{display:block;font-size:16px;font-family:var(--mono)}.kv span{font-size:11px;color:var(--mut)}
+table.g{width:100%;border-collapse:collapse;font-size:12.5px}table.g td,table.g th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left}table.g th{color:var(--mut);font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.05em}
+table.g td.num{font-family:var(--mono);text-align:right}
+.seq{display:flex;flex-wrap:wrap;gap:5px;align-items:center;font-family:var(--mono);font-size:11px}
+.seq span{background:var(--bg2);border:1px solid var(--line);padding:2px 7px;border-radius:6px;color:#cbd2df}.seq i{color:var(--dim);font-style:normal}
+.drawer{position:fixed;right:0;top:0;bottom:0;width:min(460px,100%);background:var(--bg2);border-left:1px solid var(--line2);transform:translateX(100%);transition:.25s;z-index:20;display:flex;flex-direction:column;box-shadow:-20px 0 60px rgba(0,0,0,.4)}
+.drawer.open{transform:none}.drawer header{justify-content:space-between}.drawer .list{overflow:auto;padding:14px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(30px);opacity:0;background:var(--panel2);border:1px solid var(--line2);padding:10px 16px;border-radius:12px;transition:.25s;z-index:30;font-size:13px;box-shadow:0 10px 40px rgba(0,0,0,.4)}
+.toast.show{opacity:1;transform:translateX(-50%)}
+.err{color:var(--red);font-size:12.5px;margin-top:8px}
+@media (max-width:1180px){main{grid-template-columns:260px 1fr}.agent{grid-column:1/-1;border-left:0;border-top:1px solid var(--line)}.app{height:auto}main .col{overflow:visible}.how{grid-template-columns:1fr}}
+@media (max-width:760px){main{grid-template-columns:1fr}.inbox{max-height:300px;overflow:auto}header{flex-wrap:wrap}.repo-bar{margin-left:0;max-width:none;order:3;flex-basis:100%}.pills .hide-sm{display:none}}
+</style>
+</head>
+<body>
+<div class="app">
+<header>
+  <div class="brand"><div class="logo"><svg width="18" height="18" viewBox="0 0 32 32"><path d="M7 10h18M7 16h12M7 22h7" stroke="#fff" stroke-width="3" stroke-linecap="round"/><circle cx="23" cy="22" r="3.6" fill="#34d399"/></svg></div>
+    <div>RepoTriage<small>issue triage agent · human approves every action</small></div></div>
+  <div class="repo-bar">
+    <div class="seg"><button id="segDemo" class="on">Demo repo</button><button id="segGh">GitHub repo</button></div>
+    <form class="gh" id="ghForm" style="display:none"><input id="ghInput" placeholder="owner/name  e.g. axios/axios" autocomplete="off"><button class="btn sm" type="submit">Load</button></form>
+  </div>
+  <div class="pills">
+    <span class="pill hide-sm" id="pillLLM"><span class="dot"></span>LLM</span>
+    <span class="pill" id="pillFI" title="Future AGI tracing & evals"><span class="dot"></span>Future AGI</span>
+    <button class="btn sm ghost" id="outboxBtn">Outbox <span id="outboxCount" class="badge">0</span></button>
+  </div>
+</header>
+<main>
+  <section class="col inbox">
+    <div class="inbox-h"><h3><span>Inbox · needs triage</span><span id="inboxCount"></span></h3>
+      <div class="repo-name" id="repoName">loading…</div>
+      <div class="progress"><i id="prog"></i></div></div>
+    <div id="inboxList"></div>
+  </section>
+  <section class="col issue" id="issuePane"></section>
+  <section class="col agent">
+    <div class="agent-h"><h2><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M12 3l2.2 5.3L20 9l-4.3 3.9L17 19l-5-3-5 3 1.3-6.1L4 9l5.8-.7z" stroke="#a28bff" stroke-width="1.8" stroke-linejoin="round"/></svg>Agent</h2>
+      <span id="modeBadge"></span>
+      <div class="tabs"><button class="on" data-tab="result">Triage</button><button data-tab="trace">Trace &amp; evals</button><button data-tab="golden">Golden set</button></div></div>
+    <div class="pane on" id="pane-result"></div>
+    <div class="pane" id="pane-trace"></div>
+    <div class="pane" id="pane-golden"></div>
+  </section>
+</main>
+</div>
+<aside class="drawer" id="drawer"><header><b>Outbox <span class="badge">simulated</span></b><button class="btn sm ghost" id="closeDrawer">Close</button></header>
+  <div class="list" id="outboxList"></div></aside>
+<div class="toast" id="toast"></div>
+<script>
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const S={status:null,repo:null,cur:null,runs:{},decisions:{},outbox:[],golden:null,custom:null};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function md(s){ // tiny, safe markdown: code fences, inline code, bold, issue refs, paragraphs
+  const parts=String(s||'').split(/```/);let out='';
+  parts.forEach((p,i)=>{ if(i%2){out+='<pre><code>'+esc(p.replace(/^\w*\n/,''))+'</code></pre>';return;}
+    p.split(/\n{2,}/).forEach(par=>{ if(!par.trim())return; let h=esc(par).replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>')
+      .replace(/(^|[^\w&])#(\d{1,6})\b/g,'$1<a href="#" data-issue="$2">#$2</a>').replace(/\n/g,'<br>'); out+='<p>'+h+'</p>';});});
+  return out;}
+function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('show');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('show'),2600);}
+async function api(path,body){const r=await fetch(path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{});
+  const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||j.detail||('HTTP '+r.status));return j;}
+const key=n=>S.repo.id+':'+n;
+
+async function init(){
+  try{S.status=await api('/api/status');}catch(e){}
+  renderPills();
+  try{const saved=JSON.parse(localStorage.getItem('rt_decisions')||'{}');S.decisions=saved;}catch(e){}
+  try{S.golden=await api('/api/golden');}catch(e){}
+  await loadRepo('demo');
+  renderGolden();
+}
+function renderPills(){const s=S.status||{};
+  $('#pillLLM').innerHTML=`<span class="dot ${s.groq_configured?'g':'a'}"></span>${s.groq_configured?'Groq · '+esc((s.model||'').split('/').pop()):'LLM offline · heuristic'}`;
+  $('#pillFI').innerHTML=s.tracing_enabled?`<span class="dot g"></span>Future AGI · tracing on`:`<span class="dot a"></span>Future AGI · connect`;}
+async function loadRepo(id,data){
+  S.repo=data||await api('/api/repo?id='+encodeURIComponent(id));S.runs={};S.cur=null;
+  $('#repoName').textContent=S.repo.name+(S.repo.source==='github'?'  (live, read-only)':'');
+  renderInbox(); select(S.repo.inbox[0].number);}
+function stOf(n){const d=S.decisions[key(n)];if(d)return d.action==='approve'?'approved':d.action==='edit'?'edited':'rejected';return S.runs[n]?'triaged':'';}
+function renderInbox(){const l=S.repo.inbox;
+  $('#inboxList').innerHTML=l.map(i=>`<div class="item ${S.cur===i.number?'on':''}" data-n="${i.number}"><span class="st ${stOf(i.number)}"></span>
+    <div class="t">${esc(i.title)}</div><div class="m">#${i.number} · ${esc(i.author||'')} · ${esc(i.created_at||'')}</div></div>`).join('')
+    +`<div class="item" data-n="new"><span class="st" style="border-style:dashed"></span><div class="t" style="color:var(--violet2)">+ Write a new issue</div><div class="m">test the agent on your own text</div></div>`;
+  const done=l.filter(i=>S.decisions[key(i.number)]).length;$('#inboxCount').textContent=`${done}/${l.length} done`;$('#prog').style.width=(100*done/l.length)+'%';
+  $$('#inboxList .item').forEach(e=>e.onclick=()=>select(e.dataset.n==='new'?'new':+e.dataset.n));}
+function curIssue(){return S.cur==='new'?S.custom:S.repo.inbox.find(i=>i.number===S.cur);}
+function select(n){S.cur=n;renderInbox();renderIssue();renderResult();renderTrace();}
+function renderIssue(){const p=$('#issuePane');
+  if(S.cur==='new'){const c=S.custom||{title:'',body:''};
+    p.innerHTML=`<div class="crumb">${esc(S.repo.name)} <span class="tag-open">● Draft</span></div><h1>Write a new issue</h1>
+    <div class="meta">Paste any bug report, question or feature request. The agent compares it with ${S.repo.issue_count} existing issues.</div>
+    <div class="compose open"><input id="cTitle" placeholder="Title" value="${esc(c.title)}" maxlength="300"><textarea id="cBody" placeholder="Describe the problem…">${esc(c.body)}</textarea>
+    <div class="actions"><button class="btn primary" id="runCustom">Triage this issue</button><button class="btn ghost" id="fillEx">Use an example</button></div></div>${howHtml()}`;
+    $('#fillEx').onclick=()=>{$('#cTitle').value='Retries keep hammering our API even though it returns Retry-After';$('#cBody').value='We get 429s with a Retry-After: 120 header but the client retries within a second. Is there an option to respect it?';};
+    $('#runCustom').onclick=()=>{const t=$('#cTitle').value.trim();if(t.length<5)return toast('Give the issue a title first');S.custom={number:null,title:t,body:$('#cBody').value};run();};
+    return;}
+  const i=curIssue();
+  p.innerHTML=`<div class="crumb">${esc(S.repo.name)} <span>#${i.number}</span><span class="tag-open">● Open</span>${i.html_url?`<a href="${esc(i.html_url)}" target="_blank" rel="noopener">view on GitHub ↗</a>`:''}</div>
+  <h1>${esc(i.title)}</h1><div class="meta"><b>${esc(i.author||'someone')}</b> opened this issue on ${esc(i.created_at||'')}</div>
+  <div class="body">${md(i.body)||'<span class="hint">No description provided.</span>'}</div>
+  <div class="actions"><button class="btn primary" id="runBtn">${S.runs[i.number]?'↻ Re-run triage':'✦ Triage with agent'}</button>
+  <span class="hint">Searches ${S.repo.issue_count} existing issues · suggests labels · drafts a reply · nothing posts without your approval</span></div>${howHtml()}`;
+  $('#runBtn').onclick=()=>run();}
+function howHtml(){return `<div class="how"><div><span class="n">01 · retrieve</span><b>Find duplicates</b><span>TF-IDF search tool over existing issues; the LLM judges which matches are truly the same problem.</span></div>
+<div><span class="n">02 · classify</span><b>Suggest labels</b><span>Type + priority from the repo's taxonomy, each with a one-line reason. Invalid labels are stripped.</span></div>
+<div><span class="n">03 · respond</span><b>Draft a reply</b><span>Self-checked for tone, PII and invented issue numbers. A maintainer approves, edits or rejects.</span></div></div>`;}
+
+const STEPS=['Reading the issue','Searching existing issues','Comparing candidates','Checking the label taxonomy','Drafting a reply','Guardrails & evals'];
+async function run(force){const i=curIssue();if(!i)return;const n=S.cur;force=force===true||!!S.runs[n];
+  $$('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab==='result'));$$('.pane').forEach(p=>p.classList.toggle('on',p.id==='pane-result'));
+  $('#pane-result').innerHTML=`<div class="card loading"><h4>Agent working <span class="spin"></span></h4>${STEPS.map((s,k)=>`<div class="stepL" id="ls${k}"><span class="spin"></span>${s}</div>`).join('')}</div><div class="card"><div class="shimmer" style="width:70%"></div><div class="shimmer"></div><div class="shimmer" style="width:85%"></div></div>`;
+  let k=0;const tick=setInterval(()=>{const e=$('#ls'+k);if(e&&k<STEPS.length-1){e.classList.add('done');k++;}},1100);
+  $$('#runBtn,#runCustom').forEach(b=>b&&(b.disabled=true));
+  try{const body=n==='new'?{repo_id:S.repo.id,title:i.title,body:i.body,force}:{repo_id:S.repo.id,number:i.number,force};
+    const res=await api('/api/triage',body);S.runs[n]=res;}
+  catch(e){S.runs[n]={error:e.message};}
+  clearInterval(tick);renderInbox();renderIssue();renderResult();renderTrace();}
+
+function chipCls(n){return {bug:'bug',feature:'feature',question:'question',docs:'docs','priority:high':'ph','priority:medium':'pm','priority:low':'pl'}[n]||'x';}
+function ring(score){const p=Math.max(0,Math.min(1,score/0.6));const c=score>=0.3?'#34d399':score>=0.15?'#a28bff':'#5f677b';
+  return `<div class="ring" style="background:conic-gradient(${c} ${p*360}deg,#252b3b 0)"><div style="position:absolute;inset:4px;border-radius:50%;background:#10131a"></div><span>${score.toFixed(2)}</span></div>`;}
+function renderResult(){const pane=$('#pane-result');const r=S.runs[S.cur];const mb=$('#modeBadge');
+  if(!r){mb.innerHTML='';pane.innerHTML=`<div class="welcome"><div class="big"><svg width="30" height="30" viewBox="0 0 24 24" fill="none"><path d="M4 6h16M4 12h10M4 18h6" stroke="#a28bff" stroke-width="2" stroke-linecap="round"/><circle cx="18" cy="17" r="3" stroke="#34d399" stroke-width="2"/></svg></div>
+    <h3>Ready when you are</h3><div>Pick an issue and press <b style="color:var(--txt)">Triage with agent</b>. You'll get likely duplicates with similarity scores, suggested labels with reasons, and a first reply to approve, edit or reject.</div></div>`;return;}
+  if(r.error&&!r.result){mb.innerHTML='';pane.innerHTML=`<div class="card"><h4>Something went wrong</h4><div class="err">${esc(r.error)}</div><div class="actions"><button class="btn" onclick="run(true)">Try again</button></div></div>`;return;}
+  mb.innerHTML=(r.mode==='agent'?`<span class="badge v">${esc((r.model||'').split('/').pop())} · ${r.usage.llm_calls} LLM call${r.usage.llm_calls>1?'s':''} · ${(r.trace.total_ms/1000).toFixed(1)}s</span>`:`<span class="badge a">heuristic fallback</span>`)+(r.cached?` <span class="badge" title="Served from cache to save Groq quota. Press Re-run triage for a fresh live run.">cached</span>`:'');
+  const R=r.result,dec=S.decisions[key(S.cur)];
+  const dups=R.duplicates.length?R.duplicates.map((d,ix)=>`<div class="dup ${ix===0?'top':''}">${ring(d.score)}<div><div class="t"><span class="num">#${d.number}</span>${d.url?`<a href="${esc(d.url)}" target="_blank" rel="noopener">${esc(d.title)}</a>`:esc(d.title)}${d.confidence?`<span class="conf ${d.confidence}">${d.confidence}</span>`:''}</div><div class="why">${esc(d.explanation)}</div></div></div>`).join('')
+    :`<div class="empty">No duplicates. The closest match${r.candidates[0]?` was #${r.candidates[0].number} (score ${r.candidates[0].score.toFixed(2)})`:''}, which the agent judged a different problem.</div>`;
+  const labels=R.labels.map(l=>`<span class="chip ${chipCls(l.name)}" data-label="${esc(l.name)}">${esc(l.name)}</span>`).join('');
+  const reasons=R.labels.map(l=>`<li><b>${esc(l.name)}</b> · ${esc(l.reason)}</li>`).join('');
+  const passed=r.evals.filter(e=>e.passed).length;
+  pane.innerHTML=`${r.error?`<div class="fixes">${/rate limit/i.test(r.error)?'The free Groq quota is used up for the moment, so this result comes from the offline heuristic fallback (retrieval + keyword rules). Try again in a minute.':'LLM unavailable ('+esc(r.error)+'); showing the offline heuristic fallback.'}</div>`:''}
+  <div class="card"><h4>Summary <span class="badge">${passed}/${r.evals.length} live checks passed</span></h4><div class="summary">${esc(R.summary||curIssue().title)}</div>
+   ${r.corrections.length?`<div class="fixes">Guardrails corrected: ${r.corrections.map(esc).join(' · ')}</div>`:''}</div>
+  <div class="card"><h4>Likely duplicates <span class="badge">TF-IDF cosine · threshold ${r.threshold}</span></h4>${dups}</div>
+  <div class="card"><h4>Suggested labels <span class="hint" style="text-transform:none;letter-spacing:0">click to toggle</span></h4><div class="chips" id="chips">${labels||'<span class="empty">none</span>'}</div><ul class="reasons">${reasons}</ul></div>
+  <div class="card reply" id="replyCard"><h4>Draft first reply <span class="badge">markdown</span></h4><div class="rendered">${md(R.reply)}</div><textarea id="replyTa">${esc(R.reply)}</textarea></div>
+  <div class="gate">${dec?decidedHtml(dec):`<div class="gate-in"><span class="lbl"><svg width="14" height="14" viewBox="0 0 24 24" fill="none"><rect x="5" y="11" width="14" height="9" rx="2" stroke="#fbbf24" stroke-width="2"/><path d="M8 11V8a4 4 0 018 0v3" stroke="#fbbf24" stroke-width="2"/></svg>Human approval required</span>
+    <button class="btn bad sm" id="rej">Reject</button><button class="btn warn sm" id="edt">Edit</button><button class="btn ok" id="apr">Approve &amp; post</button></div>`}</div>`;
+  $$('#chips .chip').forEach(c=>c.onclick=()=>c.classList.toggle('off'));
+  $$('#pane-result a[data-issue]').forEach(a=>a.onclick=ev=>{ev.preventDefault();});
+  if(!dec){$('#apr').onclick=()=>decide($('#replyCard').classList.contains('editing')?'edit':'approve');
+    $('#rej').onclick=()=>decide('reject');
+    $('#edt').onclick=()=>{const c=$('#replyCard');c.classList.toggle('editing');$('#edt').textContent=c.classList.contains('editing')?'Preview':'Edit';if(c.classList.contains('editing'))$('#replyTa').focus();};}
+  else if($('#undo'))$('#undo').onclick=()=>{delete S.decisions[key(S.cur)];persist();renderResult();renderInbox();};}
+function decidedHtml(d){const ok=d.action!=='reject';return `<div class="decided ${ok?'ok':'bad'}"><b>${ok?(d.action==='edit'?'✓ Edited & approved':'✓ Approved'):'✕ Rejected'}</b> · ${ok?'added to the simulated outbox with labels '+(d.labels||[]).map(l=>'<code>'+esc(l)+'</code>').join(' '):'nothing will be posted'}. <a href="#" id="undo">Undo</a></div>`;}
+async function decide(action){const r=S.runs[S.cur];const R=r.result;
+  const labels=$$('#chips .chip').filter(c=>!c.classList.contains('off')).map(c=>c.dataset.label);
+  const reply=action==='reject'?null:($('#replyCard').classList.contains('editing')?$('#replyTa').value:R.reply);
+  const rec={repo_id:S.repo.id,number:S.cur==='new'?null:S.cur,action,reply,labels,duplicate_of:R.duplicates[0]?.number||null};
+  try{const saved=await api('/api/decision',rec);S.outbox.unshift({...saved,title:curIssue().title});}catch(e){return toast('Could not record decision: '+e.message);}
+  S.decisions[key(S.cur)]=rec;persist();$('#outboxCount').textContent=S.outbox.length;renderResult();renderInbox();
+  toast(action==='reject'?'Rejected. Nothing was posted.':'Approved. Added to the simulated outbox (never sent to GitHub).');
+  if(action!=='reject'){const nx=S.repo.inbox.find(i=>!S.decisions[key(i.number)]);if(nx)setTimeout(()=>select(nx.number),900);}}
+function persist(){localStorage.setItem('rt_decisions',JSON.stringify(S.decisions));}
+
+function renderTrace(){const pane=$('#pane-trace');const r=S.runs[S.cur];const st=S.status||{};
+  const fi=st.tracing_enabled?`<div class="fagi on"><b>Future AGI tracing is on.</b> Every agent step, Groq call and tool call is exported with traceAI to project <code>${esc(st.project)}</code>. Cloud evals attached: ${(st.eval_tags||[]).map(t=>'<code>'+esc(t.replace('repotriage_',''))+'</code>').join(' ')||'none'}.${r&&r.trace&&r.trace.trace_id?`<br>Trace id: <code>${r.trace.trace_id}</code>`:''}</div>`
+   :`<div class="fagi"><b>Connect Future AGI</b> to send these traces to Future AGI Observe and run cloud evals (groundedness, hallucination, tone, PII, function-calling, task completion) on every run. Set <code>FI_API_KEY</code> and <code>FI_SECRET_KEY</code> on the deployment; tracing switches on automatically. Until then, the timings and checks below are computed locally.${st.error?`<br><span class="err">${esc(st.error)}</span>`:''}</div>`;
+  if(!r||!r.trace){pane.innerHTML=fi+`<div class="card"><h4>Trace</h4><div class="empty">Run a triage to see every step: LLM calls, tool calls, guardrails and evals, with timings.</div></div>`;return;}
+  const T=r.trace,tot=Math.max(T.total_ms,1);
+  const rows=T.steps.map(s=>`<div class="row"><div class="nm"><span class="k ${s.kind}">${s.kind}</span>${esc(s.name)}</div><div class="bar"><i class="${s.kind}" style="left:${100*s.start_ms/tot}%;width:${100*(s.ms||0)/tot}%"></i></div><div class="ms">${s.ms!=null?Math.round(s.ms)+'ms':''}</div></div>
+   <div class="detail">${s.input?'in:  '+esc(s.input)+'\n':''}${s.output?'out: '+esc(s.output):''}${s.status!=='ok'?'\n'+esc(s.status):''}</div>`).join('');
+  const evs=r.evals.map(e=>`<div class="ev"><span class="${e.passed?'ok-i':'no-i'}">${e.passed?'✓':'✕'}</span><div><b>${esc(e.name)}</b><span>${esc(e.description)}</span></div></div>`).join('');
+  const seq=r.tool_calls.map(t=>`<span>${esc(t)}</span>`).join('<i>→</i>');
+  pane.innerHTML=fi+`<div class="card"><div class="kv"><div><b>${(T.total_ms/1000).toFixed(2)}s</b><span>total</span></div><div><b>${r.usage.llm_calls}</b><span>LLM calls</span></div><div><b>${r.tool_calls.length}</b><span>tool calls</span></div><div><b>${((r.usage.prompt_tokens+r.usage.completion_tokens)/1000).toFixed(1)}k</b><span>tokens</span></div></div></div>
+  <div class="card"><h4>Tool sequence</h4><div class="seq">${seq||'<span class="empty">none</span>'}</div></div>
+  <div class="card wf"><h4 style="font-family:Inter">Span waterfall <span class="hint" style="text-transform:none;letter-spacing:0">click a row for inputs/outputs</span></h4>${rows}</div>
+  <div class="card"><h4>Live checks (local evals)</h4>${evs}</div>
+  <div class="card"><h4>Retrieval candidates seen by the agent</h4><table class="g"><tr><th>#</th><th>title</th><th style="text-align:right">score</th></tr>${r.candidates.map(c=>`<tr><td class="num" style="text-align:left">#${c.number}</td><td>${esc(c.title)}</td><td class="num">${c.score.toFixed(3)}</td></tr>`).join('')}</table></div>`;
+  $$('#pane-trace .wf .row').forEach(e=>e.onclick=()=>e.classList.toggle('open'));}
+function renderGolden(){const g=S.golden,pane=$('#pane-golden');
+  if(!g||g.available===false){pane.innerHTML=`<div class="card"><h4>Golden set</h4><div class="empty">Run <code>python scripts/run_evals.py</code> to produce results.</div></div>`;return;}
+  const rowsFor=m=>Object.entries(m).map(([k,v])=>`<tr><td>${esc(k.replace(/_/g,' '))}</td><td class="num">${typeof v==='number'?(v<=1&&!k.includes('ms')&&!k.includes('count')?(100*v).toFixed(0)+'%':v):esc(v)}</td></tr>`).join('');
+  pane.innerHTML=`<div class="card"><h4>Golden set · ${g.n_cases} hand-labelled issues <span class="badge">${esc(g.generated_at||'')}</span></h4><div class="hint" style="margin-bottom:10px">${esc(g.description||'')}</div>
+  ${Object.entries(g.systems||{}).map(([name,m])=>`<h4 style="margin-top:14px">${esc(name)}</h4><table class="g">${rowsFor(m)}</table>`).join('')}</div>
+  ${g.future_agi?`<div class="card"><h4>Future AGI evals</h4><div class="hint">${esc(g.future_agi.note||'')}</div>${g.future_agi.local_metrics?`<table class="g" style="margin-top:8px">${rowsFor(g.future_agi.local_metrics)}</table>`:''}</div>`:''}`;}
+
+$$('.tabs button').forEach(b=>b.onclick=()=>{$$('.tabs button').forEach(x=>x.classList.toggle('on',x===b));$$('.pane').forEach(p=>p.classList.toggle('on',p.id==='pane-'+b.dataset.tab));});
+$('#segDemo').onclick=()=>{$('#segDemo').classList.add('on');$('#segGh').classList.remove('on');$('#ghForm').style.display='none';if(S.repo.id!=='demo')loadRepo('demo');};
+$('#segGh').onclick=()=>{$('#segGh').classList.add('on');$('#segDemo').classList.remove('on');$('#ghForm').style.display='flex';$('#ghInput').focus();};
+$('#ghForm').onsubmit=async e=>{e.preventDefault();const v=$('#ghInput').value.trim();if(!v)return;toast('Fetching recent public issues…');
+  try{const d=await api('/api/github',{repo:v});await loadRepo(d.id,d);toast(`Loaded ${d.issue_count} open issues from ${d.name} (read-only)`);}catch(err){toast(err.message);}};
+$('#outboxBtn').onclick=()=>{$('#outboxList').innerHTML=S.outbox.length?S.outbox.map(o=>`<div class="card"><h4>${o.number?'#'+o.number:'new issue'} · ${esc(o.status)}</h4><div style="font-weight:600;margin-bottom:6px">${esc(o.title)}</div>${o.reply?`<div class="rendered" style="font-size:13px;color:var(--mut)">${md(o.reply)}</div>`:''}<div class="chips" style="margin-top:8px">${(o.labels||[]).map(l=>`<span class="chip ${chipCls(l)}">${esc(l)}</span>`).join('')}</div></div>`).join(''):'<div class="empty">Approved replies land here. RepoTriage never calls a GitHub write API; this outbox is a simulation.</div>';$('#drawer').classList.add('open');};
+$('#closeDrawer').onclick=()=>$('#drawer').classList.remove('open');
+init();
+</script>
+</body>
+</html>

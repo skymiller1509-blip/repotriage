@@ -1,0 +1,21 @@
+{
+  "description": "Hand-labelled golden set for RepoTriage. Each entry is an inbox issue (app/data/inbox.json) with the expected duplicate among the seeded issues (or null), acceptable type labels, and expected priority (null = not graded, e.g. questions).",
+  "cases": [
+    {"number": 141, "expected_duplicate": 101, "accept_types": ["bug"], "expected_priority": "priority:high"},
+    {"number": 142, "expected_duplicate": 104, "accept_types": ["bug"], "expected_priority": "priority:high"},
+    {"number": 143, "expected_duplicate": 107, "accept_types": ["bug", "question"], "expected_priority": "priority:medium"},
+    {"number": 144, "expected_duplicate": 108, "accept_types": ["feature"], "expected_priority": "priority:medium"},
+    {"number": 145, "expected_duplicate": 116, "accept_types": ["question", "bug"], "expected_priority": null},
+    {"number": 146, "expected_duplicate": 127, "accept_types": ["bug"], "expected_priority": "priority:high"},
+    {"number": 147, "expected_duplicate": 130, "accept_types": ["feature"], "expected_priority": "priority:medium"},
+    {"number": 148, "expected_duplicate": null, "accept_types": ["bug", "docs"], "expected_priority": "priority:low"},
+    {"number": 149, "expected_duplicate": null, "accept_types": ["feature"], "expected_priority": "priority:low"},
+    {"number": 150, "expected_duplicate": null, "accept_types": ["question", "bug"], "expected_priority": null},
+    {"number": 151, "expected_duplicate": 105, "accept_types": ["docs", "bug"], "expected_priority": "priority:medium"},
+    {"number": 152, "expected_duplicate": 122, "accept_types": ["bug"], "expected_priority": "priority:low"},
+    {"number": 153, "expected_duplicate": 117, "accept_types": ["question"], "expected_priority": null},
+    {"number": 154, "expected_duplicate": 109, "accept_types": ["bug"], "expected_priority": "priority:high"},
+    {"number": 155, "expected_duplicate": 132, "accept_types": ["question"], "expected_priority": null},
+    {"number": 156, "expected_duplicate": null, "accept_types": ["feature"], "expected_priority": "priority:low"}
+  ]
+}

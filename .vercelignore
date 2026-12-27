@@ -1,0 +1,7 @@
+.venv*/
+tests/
+scripts/
+.env*
+.pytest_cache/
+*.md
+!README.md

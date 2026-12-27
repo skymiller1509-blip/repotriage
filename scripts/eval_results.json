@@ -1,0 +1,175 @@
+{
+  "available": true,
+  "generated_at": "2026-12-27 10:30 UTC",
+  "n_cases": 16,
+  "description": "16 incoming issues for the fictional nimbus-fetch library, 12 with a known duplicate among 40 existing issues, 4 with none; graded on duplicate decision, type and priority.",
+  "systems": {
+    "Baseline: TF-IDF threshold + keyword labels (no LLM)": {
+      "retrieval_hit@1": 1.0,
+      "retrieval_recall@3": 1.0,
+      "duplicate_decision_accuracy": 0.938,
+      "duplicate_precision": 1.0,
+      "duplicate_recall": 0.917,
+      "duplicate_f1": 0.957,
+      "type_label_accuracy": 0.938,
+      "priority_accuracy": 0.917
+    },
+    "RepoTriage agent (Groq gpt-oss-120b + tools + guardrails)": {
+      "retrieval_hit@1": 1.0,
+      "retrieval_recall@3": 1.0,
+      "duplicate_decision_accuracy": 1.0,
+      "duplicate_precision": 1.0,
+      "duplicate_recall": 1.0,
+      "duplicate_f1": 1.0,
+      "type_label_accuracy": 1.0,
+      "priority_accuracy": 0.917,
+      "live_checks_pass_rate": 1.0,
+      "tool_selection_correct": 1.0,
+      "median_latency_ms": 1422,
+      "avg_tokens": 1990
+    }
+  },
+  "future_agi": {
+    "note": "Future AGI ai-evaluation LocalEvaluator metrics on the agent's outputs (run offline, no key). Cloud evals run when FI_API_KEY/FI_SECRET_KEY are set.",
+    "local_metrics": {
+      "reply_thanks_reporter (contains_any)": 1.0,
+      "reply_no_condescension (contains_none)": 1.0,
+      "reply_length_ok (length_between)": 1.0,
+      "dup_explanations_one_line (one_line)": 1.0,
+      "triage_payload_schema (json_schema)": 1.0
+    },
+    "cloud": {
+      "skipped": "FI_API_KEY / FI_SECRET_KEY not set"
+    }
+  },
+  "per_case": [
+    {
+      "number": 141,
+      "gold_dup": 101,
+      "pred_dup": 101,
+      "type": "bug",
+      "priority": "priority:high",
+      "model": "openai/gpt-oss-120b"
+    },
+    {
+      "number": 142,
+      "gold_dup": 104,
+      "pred_dup": 104,
+      "type": "bug",
+      "priority": "priority:high",
+      "model": "openai/gpt-oss-120b"
+    },
+    {
+      "number": 143,
+      "gold_dup": 107,
+      "pred_dup": 107,
+      "type": "bug",
+      "priority": "priority:medium",
+      "model": "openai/gpt-oss-120b"
+    },
+    {
+      "number": 144,
+      "gold_dup": 108,
+      "pred_dup": 108,
+      "type": "feature",
+      "priority": "priority:medium",
+      "model": "openai/gpt-oss-120b"
+    },
+    {
+      "number": 145,
+      "gold_dup": 116,
+      "pred_dup": 116,
+      "type": "question",
+      "priority": null,
+      "model": "openai/gpt-oss-120b"
+    },
+    {
+      "number": 146,
+      "gold_dup": 127,
+      "pred_dup": 127,
+      "type": "bug",
+      "priority": "priority:high",
+      "model": "openai/gpt-oss-120b"
+    },
+    {
+      "number": 147,
+      "gold_dup": 130,
+      "pred_dup": 130,
+      "type": "feature",
+      "priority": "priority:medium",
+      "model": "openai/gpt-oss-120b"
+    },
+    {
+      "number": 148,
+      "gold_dup": null,
+      "pred_dup": null,
+      "type": "bug",
+      "priority": "priority:low",
+      "model": "openai/gpt-oss-120b"
+    },
+    {
+      "number": 149,
+      "gold_dup": null,
+      "pred_dup": null,
+      "type": "feature",
+      "priority": "priority:medium",
+      "model": "openai/gpt-oss-120b"
+    },
+    {
+      "number": 150,
+      "gold_dup": null,
+      "pred_dup": null,
+      "type": "bug",
+      "priority": "priority:medium",
+      "model": "openai/gpt-oss-20b"
+    },
+    {
+      "number": 151,
+      "gold_dup": 105,
+      "pred_dup": 105,
+      "type": "docs",
+      "priority": "priority:medium",
+      "model": "openai/gpt-oss-120b"
+    },
+    {
+      "number": 152,
+      "gold_dup": 122,
+      "pred_dup": 122,
+      "type": "bug",
+      "priority": "priority:low",
+      "model": "openai/gpt-oss-120b"
+    },
+    {
+      "number": 153,
+      "gold_dup": 117,
+      "pred_dup": 117,
+      "type": "question",
+      "priority": null,
+      "model": "openai/gpt-oss-120b"
+    },
+    {
+      "number": 154,
+      "gold_dup": 109,
+      "pred_dup": 109,
+      "type": "bug",
+      "priority": "priority:high",
+      "model": "openai/gpt-oss-120b"
+    },
+    {
+      "number": 155,
+      "gold_dup": 132,
+      "pred_dup": 132,
+      "type": "question",
+      "priority": null,
+      "model": "openai/gpt-oss-120b"
+    },
+    {
+      "number": 156,
+      "gold_dup": null,
+      "pred_dup": null,
+      "type": "feature",
+      "priority": "priority:low",
+      "model": "openai/gpt-oss-20b"
+    }
+  ]
+}

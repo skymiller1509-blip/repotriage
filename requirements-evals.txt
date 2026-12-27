@@ -1,0 +1,5 @@
+# Offline eval script (scripts/run_evals.py). Separate from the app because ai-evaluation pins openai<2 and pulls litellm.
+fastapi==0.115.6
+httpx>=0.27,<1
+ai-evaluation==1.1.0
+pytest>=8
