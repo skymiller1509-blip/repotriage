@@ -32,7 +32,8 @@ def redact_pii(text: str) -> str:
 
 
 def validate_triage(raw: dict, retrieved: dict[int, float], corpus_numbers: set[int],
-                    issue_number: int | None, max_dups: int = 3) -> tuple[dict, list[str]]:
+                    issue_number: int | None, max_dups: int = 3,
+                    threshold: float | None = None) -> tuple[dict, list[str]]:
     """Clamp the model's proposal to what the tools actually returned.
 
     raw: model output {duplicates:[{number, explanation}], labels:[{name, reason}], reply, summary}
@@ -56,6 +57,13 @@ def validate_triage(raw: dict, retrieved: dict[int, float], corpus_numbers: set[
         dups.append({"number": n, "score": round(float(retrieved[n]), 3),
                      "explanation": (d.get("explanation") or "").strip().split("\n")[0][:220],
                      "confidence": d.get("confidence") if d.get("confidence") in ("high", "medium", "low") else None})
+    if threshold is None:
+        from .search import DUPLICATE_THRESHOLD as threshold
+    for d in dups:
+        if d["score"] < threshold and d["confidence"] != "low":
+            fixes.append(f"downgraded #{d['number']} to low confidence: retrieval score {d['score']} is below the {threshold} threshold")
+            d["confidence"] = "low"
+            d["below_threshold"] = True
     dups.sort(key=lambda x: -x["score"])
     if len(dups) > max_dups:
         dups = dups[:max_dups]
