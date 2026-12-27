@@ -13,6 +13,14 @@ Nothing is ever posted on its own. A maintainer **approves, edits or rejects** e
 **Live demo:** https://repotriage-ten.vercel.app
 **Built for:** Future AGI Hacks (Geek Room), track *Engineering at enterprise scale*
 
+![RepoTriage triage view: likely duplicate with similarity score and reason, suggested labels with reasons, drafted first reply and the human approval gate](docs/screenshot-triage.png)
+
+<details><summary>Trace &amp; evals tab (span waterfall with timings, 7 live checks)</summary>
+
+![RepoTriage Trace & evals tab: span waterfall with step timings and the seven live checks](docs/screenshot-trace.png)
+
+</details>
+
 ---
 
 ## The problem
